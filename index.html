@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>娱乐可视化页面编辑器</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        neonPink: '#ff2eb6',
+        neonCyan: '#00f0ff',
+        bgDark: '#070316'
+      },
+      animation: {
+        glow: 'glow 2.4s ease-in-out infinite alternate',
+        float: 'float 3s ease-in-out infinite'
+      },
+      keyframes: {
+        glow: {
+          '0%': { boxShadow: '0 0 8px #ff2eb6, 0 0 16px rgba(255,46,182,0.35)' },
+          '100%': { boxShadow: '0 0 10px #00f0ff, 0 0 20px rgba(0,240,255,0.3)' }
+        },
+        float: {
+          '0%,100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-7px)' }
+        }
+      }
+    }
+  }
+}
+</script>
+<style>
+body {
+  background-color: #070316;
+  background-image: radial-gradient(circle at 12% 12%, rgba(255,46,182,0.1), transparent 40%),
+  radial-gradient(circle at 86% 74%, rgba(0,240,255,0.08), transparent 44%);
+  min-height: 100vh;
+}
+[contenteditable="true"] {
+  outline: 1px dashed rgba(255,46,182,0.55);
+}
+.preview-view [contenteditable="true"] {
+  outline: none !important;
+}
+.block-item {
+  position: relative;
+}
+.block-ctrl {
+  opacity: 0;
+  transition: 0.22s;
+}
+.block-item:hover .block-ctrl {
+  opacity: 1;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-thumb { background: #ff2eb6; border-radius: 4px; }
+</style>
+</head>
+<body class="text-white">
+<!-- 顶部工具栏 -->
+<header class="sticky top-0 z-50 backdrop-blur-xl bg-bgDark/80 border-b border-neonPink/30 px-5 py-4 flex flex-wrap justify-between items-center gap-4">
+  <div class="font-bold text-xl bg-gradient-to-r from-neonPink to-neonCyan bg-clip-text text-transparent">
+    <i class="fa fa-gamepad mr-2"></i>娱乐站点可视化编辑器
+  </div>
+  <div class="flex gap-3 flex-wrap items-center">
+    <button id="addBanner" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
+      <i class="fa fa-plus"></i> 添加横幅区块
+    </button>
+    <button id="addCard" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
+      <i class="fa fa-th-large"></i> 添加娱乐卡片
+    </button>
+    <label class="flex items-center gap-2">
+      <span>预览模式</span>
+      <input type="checkbox" id="viewToggle" class="w-5 h-5 accent-neonPink">
+    </label>
+  </div>
+</header>
+
+<!-- 画布编辑区域 -->
+<div class="max-w-6xl mx-auto px-4 py-10">
+  <div id="editorCanvas" class="space-y-8"></div>
+</div>
+
+<script>
+const canvas = document.getElementById('editorCanvas');
+const viewToggle = document.getElementById('viewToggle');
+const addBannerBtn = document.getElementById('addBanner');
+const addCardBtn = document.getElementById('addCard');
+
+// 数据持久化
+const STORAGE_KEY = 'funsite-editor-data';
+function saveContent() {
+  localStorage.setItem(STORAGE_KEY, canvas.innerHTML);
+}
+function loadContent() {
+  const cache = localStorage.getItem(STORAGE_KEY);
+  if(cache) {
+    canvas.innerHTML = cache;
+  } else {
+    initTemplate();
+  }
+  bindDeleteEvent();
+}
+
+// 默认初始页面模板
+function initTemplate() {
+canvas.innerHTML = `
+<div class="block-item rounded-2xl border border-neonPink/40 p-8 animate-glow">
+  <div class="block-ctrl absolute top-3 right-3">
+    <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i> 删除</button>
+  </div>
+  <h2 class="text-[clamp(2rem,5vw,3.2rem)] font-bold mb-4" contenteditable="true">欢乐娱乐空间站</h2>
+  <p class="text-gray-300 text-lg mb-6" contenteditable="true">游戏资讯｜搞笑段子｜趣味整活｜玩家闲聊社区</p>
+  <button class="px-6 py-3 rounded-xl bg-gradient-to-r from-neonPink to-neonCyan font-semibold" contenteditable="true">立即进入娱乐专区</button>
+</div>
+
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+  <div class="block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all">
+    <div class="block-ctrl absolute top-3 right-3">
+      <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
+    </div>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">🎮 游戏攻略板块</h3>
+    <p class="text-gray-400" contenteditable="true">热门游戏技巧、版本更新、隐藏彩蛋汇总</p>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+  </div>
+  <div class="block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all">
+    <div class="block-ctrl absolute top-3 right-3">
+      <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
+    </div>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">😂 热梗搞笑专区</h3>
+    <p class="text-gray-400" contenteditable="true">每日段子、表情包、网络流行梗科普</p>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+  </div>
+  <div class="block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all">
+    <div class="block-ctrl absolute top-3 right-3">
+      <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
+    </div>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">🔥 自由话题讨论</h3>
+    <p class="text-gray-400" contenteditable="true">随心唠嗑，分享趣事，轻松吃瓜交流</p>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+  </div>
+</div>
+`;
+saveContent();
+bindDeleteEvent();
+}
+
+// 绑定删除按钮事件
+function bindDeleteEvent() {
+  document.querySelectorAll('.del-btn').forEach(btn => {
+    btn.onclick = function(){
+      this.closest('.block-item').remove();
+      saveContent();
+    }
+  })
+}
+
+// 添加横幅区块
+addBannerBtn.onclick = function(){
+  const bannerDom = document.createElement('div');
+  bannerDom.className = "block-item rounded-2xl border border-neonPink/40 p-8 animate-glow";
+  bannerDom.innerHTML = `
+  <div class="block-ctrl absolute top-3 right-3">
+    <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i> 删除</button>
+  </div>
+  <h2 class="text-[clamp(1.8rem,4vw,2.6rem)] font-bold mb-3" contenteditable="true">新横幅标题</h2>
+  <p class="text-gray-300 mb-4" contenteditable="true">在此修改横幅介绍文字</p>
+  <button class="px-5 py-2 rounded-lg bg-gradient-to-r from-neonPink to-neonCyan" contenteditable="true">点击访问</button>
+  `;
+  canvas.appendChild(bannerDom);
+  bindDeleteEvent();
+  saveContent();
+}
+
+// 添加娱乐卡片
+addCardBtn.onclick = function(){
+  let gridWrap = canvas.querySelector('.grid');
+  if(!gridWrap){
+    gridWrap = document.createElement('div');
+    gridWrap.className = 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6';
+    canvas.appendChild(gridWrap);
+  }
+  const cardDom = document.createElement('div');
+  cardDom.className = "block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all";
+  cardDom.innerHTML = `
+  <div class="block-ctrl absolute top-3 right-3">
+    <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
+  </div>
+  <h3 class="text-xl font-semibold mb-2" contenteditable="true">✨全新娱乐板块</h3>
+  <p class="text-gray-400" contenteditable="true">编辑板块简介内容</p>
+  <span class="text-neonCyan mt-4 inline-block" contenteditable="true">前往浏览 →</span>
+  `;
+  gridWrap.appendChild(cardDom);
+  bindDeleteEvent();
+  saveContent();
+}
+
+// 预览/编辑切换
+viewToggle.onchange = function(){
+  document.body.classList.toggle('preview-view', this.checked);
+}
+
+// 定时自动保存
+setInterval(saveContent, 2000);
+
+// 初始化运行
+loadContent();
+</script>
+</body>
+</html>
