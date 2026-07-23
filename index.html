@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>娱乐可视化页面编辑器</title>
+<title>卧佛堂</title>
 <script src="https://cdn.tailwindcss.com"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css">
 <script>
@@ -36,8 +36,12 @@ tailwind.config = {
 <style>
 body {
   background-color: #070316;
-  background-image: radial-gradient(circle at 12% 12%, rgba(255,46,182,0.1), transparent 40%),
+  background-image: var(--bg-image, none),
+  radial-gradient(circle at 12% 12%, rgba(255,46,182,0.1), transparent 40%),
   radial-gradient(circle at 86% 74%, rgba(0,240,255,0.08), transparent 44%);
+  background-size: cover, auto, auto;
+  background-position: center, center, center;
+  background-repeat: no-repeat, repeat, repeat;
   min-height: 100vh;
 }
 [contenteditable="true"] {
@@ -58,64 +62,336 @@ body {
 }
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-thumb { background: #ff2eb6; border-radius: 4px; }
+audio {
+  filter: hue-rotate(280deg);
+}
+.modal-overlay {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.9);
+  z-index: 100;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+.modal-overlay.show {
+  display: flex;
+}
+.modal-close {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 46, 182, 0.3);
+  border: 1px solid #ff2eb6;
+  color: white;
+  font-size: 20px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.modal-close:hover {
+  background: rgba(255, 46, 182, 0.5);
+}
+.modal-image {
+  max-width: 90vw;
+  max-height: 80vh;
+  border-radius: 12px;
+  box-shadow: 0 0 30px rgba(255, 46, 182, 0.3);
+}
 </style>
 </head>
 <body class="text-white">
-<!-- 顶部工具栏 -->
 <header class="sticky top-0 z-50 backdrop-blur-xl bg-bgDark/80 border-b border-neonPink/30 px-5 py-4 flex flex-wrap justify-between items-center gap-4">
   <div class="font-bold text-xl bg-gradient-to-r from-neonPink to-neonCyan bg-clip-text text-transparent">
-    <i class="fa fa-gamepad mr-2"></i>娱乐站点可视化编辑器
+    <i class="fa fa-gamepad mr-2"></i>大牙最爱吃麻酱火鸡面
   </div>
   <div class="flex gap-3 flex-wrap items-center">
     <button id="addBanner" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
-      <i class="fa fa-plus"></i> 添加横幅区块
+      <i class="fa fa-plus"></i> 添加闫鹏博
     </button>
     <button id="addCard" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
-      <i class="fa fa-th-large"></i> 添加娱乐卡片
+      <i class="fa fa-th-large"></i> 添加大牙
+    </button>
+    <button id="uploadImage" class="px-3 py-2 rounded-lg border border-neonPink hover:bg-neonPink/15 transition">
+      <i class="fa fa-image"></i> 上传图片
+    </button>
+    <button id="setBackground" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
+      <i class="fa fa-picture-o"></i> 设置背景
+    </button>
+    <button id="setModalImage" class="px-3 py-2 rounded-lg border border-neonPink hover:bg-neonPink/15 transition">
+      <i class="fa fa-eye"></i> 设置弹窗图片
+    </button>
+    <button id="uploadMusic" class="px-3 py-2 rounded-lg border border-neonPink hover:bg-neonPink/15 transition">
+      <i class="fa fa-music"></i> 上传音乐
+    </button>
+    <button id="toggleMusic" class="px-3 py-2 rounded-lg border border-neonCyan hover:bg-neonCyan/15 transition">
+      <i class="fa fa-volume-up"></i> 播放音乐
     </button>
     <label class="flex items-center gap-2">
       <span>预览模式</span>
       <input type="checkbox" id="viewToggle" class="w-5 h-5 accent-neonPink">
     </label>
   </div>
+  <input type="file" id="imageInput" accept="image/*" class="hidden">
+  <input type="file" id="bgInput" accept="image/*" class="hidden">
+  <input type="file" id="modalImgInput" accept="image/*" class="hidden">
+  <input type="file" id="musicInput" accept="audio/*" class="hidden">
 </header>
 
-<!-- 画布编辑区域 -->
 <div class="max-w-6xl mx-auto px-4 py-10">
   <div id="editorCanvas" class="space-y-8"></div>
 </div>
+
+<div id="imageModal" class="modal-overlay">
+  <button class="modal-close" onclick="closeModal()">&times;</button>
+  <img id="modalImg" src="" class="modal-image" alt="">
+</div>
+
+<audio id="bgMusic" loop>
+  <source src="https://raw.githubusercontent.com/SuperHacker123/aleph/main/aleph.mp3" type="audio/mpeg">
+</audio>
 
 <script>
 const canvas = document.getElementById('editorCanvas');
 const viewToggle = document.getElementById('viewToggle');
 const addBannerBtn = document.getElementById('addBanner');
 const addCardBtn = document.getElementById('addCard');
+const uploadImageBtn = document.getElementById('uploadImage');
+const setBackgroundBtn = document.getElementById('setBackground');
+const imageInput = document.getElementById('imageInput');
+const bgInput = document.getElementById('bgInput');
+const modalImgInput = document.getElementById('modalImgInput');
+const setModalImageBtn = document.getElementById('setModalImage');
+const uploadMusicBtn = document.getElementById('uploadMusic');
+const toggleMusicBtn = document.getElementById('toggleMusic');
+const bgMusic = document.getElementById('bgMusic');
+const musicInput = document.getElementById('musicInput');
+const imageModal = document.getElementById('imageModal');
+const modalImg = document.getElementById('modalImg');
 
-// 数据持久化
-const STORAGE_KEY = 'funsite-editor-data';
-function saveContent() {
-  localStorage.setItem(STORAGE_KEY, canvas.innerHTML);
+let currentModalImgUrl = localStorage.getItem('modal-img-url') || '';
+
+let isMusicPlaying = false;
+
+toggleMusicBtn.onclick = function() {
+  if (isMusicPlaying) {
+    bgMusic.pause();
+    toggleMusicBtn.innerHTML = '<i class="fa fa-volume-up"></i> 播放音乐';
+  } else {
+    bgMusic.play().catch(e => {
+      console.log('Auto-play blocked, user interaction required');
+    });
+    toggleMusicBtn.innerHTML = '<i class="fa fa-volume-off"></i> 暂停音乐';
+  }
+  isMusicPlaying = !isMusicPlaying;
+};
+
+bgMusic.addEventListener('play', function() {
+  isMusicPlaying = true;
+  toggleMusicBtn.innerHTML = '<i class="fa fa-volume-off"></i> 暂停音乐';
+});
+
+bgMusic.addEventListener('pause', function() {
+  isMusicPlaying = false;
+  toggleMusicBtn.innerHTML = '<i class="fa fa-volume-up"></i> 播放音乐';
+});
+
+uploadMusicBtn.onclick = function() {
+  musicInput.click();
+};
+
+musicInput.onchange = async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const url = URL.createObjectURL(file);
+  bgMusic.src = url;
+  await saveFile('user_music', file);
+  localStorage.setItem('funsite-has-user-music', 'true');
+  this.value = '';
+  
+  bgMusic.play().catch(e => {
+    console.log('Auto-play blocked, user interaction required');
+  });
+};
+
+async function loadUserMusic() {
+  const hasUserMusic = localStorage.getItem('funsite-has-user-music');
+  if (hasUserMusic) {
+    try {
+      const blob = await getFile('user_music');
+      if (blob) {
+        bgMusic.src = URL.createObjectURL(blob);
+      }
+    } catch (e) {
+      console.error('Failed to load user music:', e);
+    }
+  }
 }
-function loadContent() {
+
+function openModal() {
+  imageModal.classList.add('show');
+  if (currentModalImgUrl) {
+    modalImg.src = currentModalImgUrl;
+  }
+}
+
+function closeModal() {
+  imageModal.classList.remove('show');
+}
+
+imageModal.addEventListener('click', function(e) {
+  if (e.target === imageModal) {
+    closeModal();
+  }
+});
+
+function bindModalEvents() {
+  document.querySelectorAll('.open-modal-btn').forEach(btn => {
+    btn.onclick = openModal;
+  });
+}
+
+setModalImageBtn.onclick = function() {
+  modalImgInput.click();
+};
+
+modalImgInput.onchange = async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const url = URL.createObjectURL(file);
+  currentModalImgUrl = url;
+  await saveFile('modal_image', file);
+  localStorage.setItem('funsite-has-modal-img', 'true');
+  this.value = '';
+};
+
+async function loadModalImage() {
+  const hasModalImg = localStorage.getItem('funsite-has-modal-img');
+  if (hasModalImg) {
+    try {
+      const blob = await getFile('modal_image');
+      if (blob) {
+        currentModalImgUrl = URL.createObjectURL(blob);
+      }
+    } catch (e) {
+      console.error('Failed to load modal image:', e);
+    }
+  }
+}
+
+const DB_NAME = 'FunSiteDB';
+const DB_VERSION = 1;
+const STORE_NAME = 'files';
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_NAME)) {
+        db.createObjectStore(STORE_NAME);
+      }
+    };
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function saveFile(key, blob) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.put(blob, key);
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function getFile(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], 'readonly');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get(key);
+    request.onsuccess = (e) => resolve(e.target.result);
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+async function deleteFile(key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], 'readwrite');
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.delete(key);
+    request.onsuccess = () => resolve();
+    request.onerror = (e) => reject(e.target.error);
+  });
+}
+
+function generateFileKey() {
+  return 'file_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+const STORAGE_KEY = 'funsite-editor-data';
+async function saveContent() {
+  const tempDiv = document.createElement('div');
+  tempDiv.innerHTML = canvas.innerHTML;
+  tempDiv.querySelectorAll('[data-file-key]').forEach(el => {
+    if (el.tagName === 'IMG' || el.tagName === 'AUDIO') {
+      el.removeAttribute('src');
+    }
+  });
+  localStorage.setItem(STORAGE_KEY, tempDiv.innerHTML);
+}
+
+async function loadContent() {
   const cache = localStorage.getItem(STORAGE_KEY);
   if(cache) {
     canvas.innerHTML = cache;
+    await restoreFiles();
   } else {
     initTemplate();
   }
   bindDeleteEvent();
+  bindModalEvents();
 }
 
-// 默认初始页面模板
+async function restoreFiles() {
+  const imgElements = canvas.querySelectorAll('img[data-file-key]');
+  for (const img of imgElements) {
+    const key = img.dataset.fileKey;
+    try {
+      const blob = await getFile(key);
+      if (blob) {
+        img.src = URL.createObjectURL(blob);
+      }
+    } catch (e) {
+      console.error('Failed to restore image:', e);
+    }
+  }
+}
+
 function initTemplate() {
 canvas.innerHTML = `
 <div class="block-item rounded-2xl border border-neonPink/40 p-8 animate-glow">
   <div class="block-ctrl absolute top-3 right-3">
     <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i> 删除</button>
   </div>
-  <h2 class="text-[clamp(2rem,5vw,3.2rem)] font-bold mb-4" contenteditable="true">欢乐娱乐空间站</h2>
-  <p class="text-gray-300 text-lg mb-6" contenteditable="true">游戏资讯｜搞笑段子｜趣味整活｜玩家闲聊社区</p>
-  <button class="px-6 py-3 rounded-xl bg-gradient-to-r from-neonPink to-neonCyan font-semibold" contenteditable="true">立即进入娱乐专区</button>
+  <h2 class="text-[clamp(2rem,5vw,3.2rem)] font-bold mb-4" contenteditable="true">卧佛堂最魔之人胡晨曦</h2>
+  <p class="text-gray-300 text-lg mb-6" contenteditable="true">这是一次测试，看来不是很成功国内全是付费的我还是找的国外的网址仓库整的</p>
+  <button class="open-modal-btn px-6 py-3 rounded-xl bg-gradient-to-r from-neonPink to-neonCyan font-semibold" contenteditable="true">哇大牙好帅</button>
 </div>
 
 <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -123,43 +399,54 @@ canvas.innerHTML = `
     <div class="block-ctrl absolute top-3 right-3">
       <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
     </div>
-    <h3 class="text-xl font-semibold mb-2" contenteditable="true">🎮 游戏攻略板块</h3>
-    <p class="text-gray-400" contenteditable="true">热门游戏技巧、版本更新、隐藏彩蛋汇总</p>
-    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">张侯最猖的大牙</h3>
+    <p class="text-gray-400" contenteditable="true">这是一次测试</p>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多（滚木） →</span>
   </div>
   <div class="block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all">
     <div class="block-ctrl absolute top-3 right-3">
       <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
     </div>
-    <h3 class="text-xl font-semibold mb-2" contenteditable="true">😂 热梗搞笑专区</h3>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">小店小帅闫鹏博</h3>
     <p class="text-gray-400" contenteditable="true">每日段子、表情包、网络流行梗科普</p>
-    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多（滚木） →</span>
   </div>
   <div class="block-item rounded-xl border border-neonCyan/30 p-6 hover:animate-float transition-all">
     <div class="block-ctrl absolute top-3 right-3">
       <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i></button>
     </div>
-    <h3 class="text-xl font-semibold mb-2" contenteditable="true">🔥 自由话题讨论</h3>
+    <h3 class="text-xl font-semibold mb-2" contenteditable="true">最骚任旭鹏</h3>
     <p class="text-gray-400" contenteditable="true">随心唠嗑，分享趣事，轻松吃瓜交流</p>
-    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多 →</span>
+    <span class="text-neonCyan mt-4 inline-block" contenteditable="true">查看更多（滚木） →</span>
   </div>
 </div>
 `;
 saveContent();
 bindDeleteEvent();
+bindModalEvents();
 }
 
-// 绑定删除按钮事件
 function bindDeleteEvent() {
   document.querySelectorAll('.del-btn').forEach(btn => {
-    btn.onclick = function(){
-      this.closest('.block-item').remove();
+    btn.onclick = async function(){
+      const block = this.closest('.block-item');
+      const fileElements = block.querySelectorAll('[data-file-key]');
+      for (const el of fileElements) {
+        const key = el.dataset.fileKey;
+        if (key) {
+          try {
+            await deleteFile(key);
+          } catch (e) {
+            console.error('Failed to delete file:', e);
+          }
+        }
+      }
+      block.remove();
       saveContent();
     }
   })
 }
 
-// 添加横幅区块
 addBannerBtn.onclick = function(){
   const bannerDom = document.createElement('div');
   bannerDom.className = "block-item rounded-2xl border border-neonPink/40 p-8 animate-glow";
@@ -169,14 +456,14 @@ addBannerBtn.onclick = function(){
   </div>
   <h2 class="text-[clamp(1.8rem,4vw,2.6rem)] font-bold mb-3" contenteditable="true">新横幅标题</h2>
   <p class="text-gray-300 mb-4" contenteditable="true">在此修改横幅介绍文字</p>
-  <button class="px-5 py-2 rounded-lg bg-gradient-to-r from-neonPink to-neonCyan" contenteditable="true">点击访问</button>
+  <button class="open-modal-btn px-5 py-2 rounded-lg bg-gradient-to-r from-neonPink to-neonCyan" contenteditable="true">哇大牙好帅</button>
   `;
   canvas.appendChild(bannerDom);
   bindDeleteEvent();
+  bindModalEvents();
   saveContent();
 }
 
-// 添加娱乐卡片
 addCardBtn.onclick = function(){
   let gridWrap = canvas.querySelector('.grid');
   if(!gridWrap){
@@ -199,15 +486,73 @@ addCardBtn.onclick = function(){
   saveContent();
 }
 
-// 预览/编辑切换
-viewToggle.onchange = function(){
-  document.body.classList.toggle('preview-view', this.checked);
+uploadImageBtn.onclick = function() {
+  imageInput.click();
+};
+
+imageInput.onchange = async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const fileKey = generateFileKey();
+  await saveFile(fileKey, file);
+  
+  const imgBlock = document.createElement('div');
+  imgBlock.className = "block-item rounded-2xl border border-neonPink/40 p-4";
+  imgBlock.innerHTML = `
+    <div class="block-ctrl absolute top-3 right-3">
+      <button class="del-btn px-2 py-1 rounded bg-red-500/70 text-sm"><i class="fa fa-trash"></i> 删除</button>
+    </div>
+    <img data-file-key="${fileKey}" src="${URL.createObjectURL(file)}" class="w-full h-auto rounded-xl max-h-80 object-contain">
+  `;
+  canvas.appendChild(imgBlock);
+  bindDeleteEvent();
+  bindModalEvents();
+  saveContent();
+  this.value = '';
+};
+
+setBackgroundBtn.onclick = function() {
+  bgInput.click();
+};
+
+bgInput.onchange = async function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  
+  const url = URL.createObjectURL(file);
+  document.body.style.setProperty('--bg-image', `url('${url}')`);
+  
+  await saveFile('bg_image', file);
+  localStorage.setItem('funsite-has-bg', 'true');
+  this.value = '';
+};
+
+async function loadBackground() {
+  const hasBg = localStorage.getItem('funsite-has-bg');
+  if (hasBg) {
+    try {
+      const blob = await getFile('bg_image');
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        document.body.style.setProperty('--bg-image', `url('${url}')`);
+      }
+    } catch (e) {
+      console.error('Failed to load background:', e);
+    }
+  }
 }
 
-// 定时自动保存
+loadBackground();
+loadModalImage();
+loadUserMusic();
+
+viewToggle.onchange = function(){
+  document.body.classList.toggle('preview-view', this.checked);
+};
+
 setInterval(saveContent, 2000);
 
-// 初始化运行
 loadContent();
 </script>
 </body>
